@@ -163,7 +163,7 @@ export function resolveSourceAndPath(
   const rawAnchor = hashIdx >= 0 ? trimmed.slice(hashIdx + 1).trim() : undefined;
   const withoutHash = (hashIdx >= 0 ? trimmed.slice(0, hashIdx) : trimmed).trim();
 
-  // 1. Match full URLs against longest matching source baseUrl
+  // 1. Match full URLs: exact baseUrl prefix match first, then same-origin fallback
   if (/^https?:\/\//i.test(withoutHash)) {
     const sorted = [...sources].sort((a, b) => b.baseUrl.length - a.baseUrl.length);
     for (const src of sorted) {
@@ -174,20 +174,21 @@ export function resolveSourceAndPath(
           anchor: rawAnchor || undefined,
         };
       }
-      // Also handle root URL fallback for the primary source (e.g. https://developer.runescape.com/getting-started.html)
-      try {
-        const srcUrl = new URL(src.baseUrl);
-        const inputUrl = new URL(withoutHash);
-        if (srcUrl.origin === inputUrl.origin) {
+    }
+    try {
+      const inputUrl = new URL(withoutHash);
+      const originCandidates = [getDefaultSource(sources), ...sorted];
+      for (const src of originCandidates) {
+        if (new URL(src.baseUrl).origin === inputUrl.origin) {
           return {
             source: src,
             path: normalizeDocPath(withoutHash, src),
             anchor: rawAnchor || undefined,
           };
         }
-      } catch {
-        // ignore
       }
+    } catch {
+      // ignore invalid URL
     }
   }
 

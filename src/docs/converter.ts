@@ -435,7 +435,7 @@ function renderBlock(node: Node, ctx: RenderContext, listDepth = 0): string {
   if (tag === 'p') {
     return renderInline(node.childNodes, ctx, false)
       .split('\n')
-      .map((l) => l.trimEnd())
+      .map((l) => l.trim())
       .join('\n')
       .trim();
   }
@@ -536,16 +536,26 @@ interface RawBlockEntry {
 }
 
 export function stripMarkdownToPlainText(md: string): string {
-  return md
-    .replace(/```[\s\S]*?```/g, (block) =>
-      block.replace(/^```[^\n]*\n?/, '').replace(/\n?```$/, ''),
-    )
-    .replace(/`([^`]+)`/g, '$1')
-    .replace(/!\[([^\]]*)\]\([^)]+\)/g, '$1')
-    .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
-    .replace(/^#{1,6}\s+/gm, '')
-    .replace(/^>\s?/gm, '')
-    .replace(/\|/g, ' ')
+  let out = md;
+  if (out.includes('|')) {
+    out = out.replace(/^\|(?:\s*:?-{2,}:?\s*\|)+\s*$/gm, '').replace(/\|/g, ' ');
+  }
+  if (out.includes('<br')) {
+    out = out.replace(/<br\s*\/?>/gi, ' ');
+  }
+  if (out.includes('```')) {
+    out = out.replace(/```[^\n]*\n?([\s\S]*?)```/g, '$1');
+  }
+  if (out.includes('`')) {
+    out = out.replace(/`([^`]+)`/g, '$1');
+  }
+  if (out.includes('[')) {
+    out = out
+      .replace(/!\[([^\]]*)\]\([^)]+\)/g, '$1')
+      .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1');
+  }
+  return out
+    .replace(/^#{1,6}\s+|^>\s?/gm, '')
     .replace(/\*{1,3}|_{1,3}|~~/g, '')
     .replace(/\s+/g, ' ')
     .trim();
@@ -704,7 +714,6 @@ export function convertHtmlToDocPage(input: PageParseInput): DocPage {
       script: true,
       noscript: true,
       style: true,
-      pre: true,
     },
   });
 

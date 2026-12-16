@@ -23,6 +23,7 @@ interface Posting {
 interface SymbolEntry {
   symbol: string;
   normalized: string;
+  fromHeading: boolean;
   page: DocPage;
   section: DocSection;
 }
@@ -67,10 +68,13 @@ export function tokenizeText(input: string, includeStopWords = false): string[] 
     const lower = cleaned.toLowerCase();
     if (lower.length >= 2 && (includeStopWords || !STOP_WORDS.has(lower))) {
       tokens.push(lower);
+      if (lower.startsWith('!') && lower.length > 2) {
+        tokens.push(lower.slice(1));
+      }
     }
 
     // Split by punctuation separators
-    const parts = cleaned.split(/[._:/-]+/).filter(Boolean);
+    const parts = cleaned.replace(/^!/, '').split(/[._:/-]+/).filter(Boolean);
     for (const part of parts) {
       const partLower = part.toLowerCase();
       if (partLower !== lower && partLower.length >= 2 && (includeStopWords || !STOP_WORDS.has(partLower))) {
@@ -261,11 +265,16 @@ export class DocsSearchIndex {
     this.avgBodyLen = totalBodyLen / n;
   }
 
-  private addSymbolEntry(symbol: string, page: DocPage, section: DocSection): void {
+  private addSymbolEntry(
+    symbol: string,
+    page: DocPage,
+    section: DocSection,
+    fromHeading = false,
+  ): void {
     const trimmed = symbol.trim();
     if (!trimmed) return;
     const normalized = trimmed.toLowerCase();
-    const record: SymbolEntry = { symbol: trimmed, normalized, page, section };
+    const record: SymbolEntry = { symbol: trimmed, normalized, fromHeading, page, section };
 
     const addKey = (key: string) => {
       if (!key) return;
@@ -274,8 +283,13 @@ export class DocsSearchIndex {
         list = [];
         this.symbolTable.set(key, list);
       }
-      if (!list.some((e) => e.page.id === page.id && e.section.id === section.id && e.normalized === normalized)) {
+      const existing = list.find(
+        (e) => e.page.id === page.id && e.section.id === section.id && e.normalized === normalized,
+      );
+      if (!existing) {
         list.push(record);
+      } else if (fromHeading && !existing.fromHeading) {
+        existing.fromHeading = true;
       }
     };
 
@@ -292,15 +306,15 @@ export class DocsSearchIndex {
 
   private registerSectionSymbols(page: DocPage, sec: DocSection): void {
     if (sec.level >= 2 && /^[A-Za-z_!][A-Za-z0-9_.:]*$/.test(sec.title)) {
-      this.addSymbolEntry(sec.title, page, sec);
+      this.addSymbolEntry(sec.title, page, sec, true);
       if (page.path === 'core/events.html' && sec.level === 3 && !sec.title.includes('.')) {
-        this.addSymbolEntry(`Event.${sec.title}`, page, sec);
+        this.addSymbolEntry(`Event.${sec.title}`, page, sec, true);
       }
       if (page.path === 'cheats.html' && sec.level === 3 && !sec.title.startsWith('!')) {
-        this.addSymbolEntry(`!${sec.title}`, page, sec);
+        this.addSymbolEntry(`!${sec.title}`, page, sec, true);
       }
       if (/^[A-Za-z_][A-Za-z0-9_]*$/.test(page.title) && sec.level === 3) {
-        this.addSymbolEntry(`${page.title}.${sec.title}`, page, sec);
+        this.addSymbolEntry(`${page.title}.${sec.title}`, page, sec, true);
       }
     }
 
@@ -310,7 +324,7 @@ export class DocsSearchIndex {
     );
     for (const qm of qualifiedMatches) {
       if (qm[1]) {
-        this.addSymbolEntry(qm[1], page, sec);
+        this.addSymbolEntry(qm[1], page, sec, false);
       }
     }
   }
@@ -451,7 +465,7 @@ export class DocsSearchIndex {
 
     // 1. Exact key match
     for (const entry of this.symbolTable.get(norm) ?? []) {
-      const exactBonus = entry.normalized === norm ? 100 : 85;
+      const exactBonus = (entry.normalized === norm ? 100 : 85) + (entry.fromHeading ? 20 : 0);
       addCandidate(entry, exactBonus);
     }
 
@@ -466,7 +480,7 @@ export class DocsSearchIndex {
       }
       if (matchScore > 0) {
         for (const entry of entries) {
-          addCandidate(entry, matchScore);
+          addCandidate(entry, matchScore + (entry.fromHeading ? 12 : 0));
         }
       }
     }
