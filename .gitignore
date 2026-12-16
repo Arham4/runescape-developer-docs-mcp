@@ -6,4 +6,5 @@ coverage/
 Thumbs.db
 .env
 .env.*
+!.env.example
 .cache/
