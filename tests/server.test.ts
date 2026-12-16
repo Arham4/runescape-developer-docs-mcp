@@ -4,11 +4,12 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { DocsStore } from '../src/docs/store.js';
 import { createMcpServer } from '../src/server.js';
+import { startHttpServer } from '../src/transports/http.js';
 
-async function createTestClient() {
+async function createTestClient(publicReadOnly = false) {
   const store = new DocsStore();
   await store.init();
-  const server = createMcpServer(store);
+  const server = createMcpServer(store, { publicReadOnly });
   const client = new Client({ name: 'test-client', version: '1.0.0' });
   const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
   await Promise.all([server.connect(serverTransport), client.connect(clientTransport)]);
@@ -108,5 +109,77 @@ test('MCP tools support search, batch get_doc, section inspection, lookup_api, a
     assert.ok(missText.includes('game/player.html'));
   } finally {
     await close();
+  }
+});
+
+test('publicReadOnly hides refresh_docs and HTTP rate limiting spares loopback while throttling remote IPs', async () => {
+  const { client, close } = await createTestClient(true);
+  try {
+    const toolsRes = await client.listTools();
+    const names = toolsRes.tools.map((t) => t.name);
+    assert.ok(!names.includes('refresh_docs'));
+    assert.equal(names.length, 5);
+  } finally {
+    await close();
+  }
+
+  const store = new DocsStore();
+  await store.init();
+  const closeHttp = await startHttpServer(store, {
+    host: '127.0.0.1',
+    port: 3199,
+    trustProxy: true,
+    rateLimitMax: 2,
+    rateLimitWindowMs: 60_000,
+    publicReadOnly: true,
+  });
+
+  try {
+    const health = await fetch('http://127.0.0.1:3199/health').then((r) => r.json() as Promise<Record<string, unknown>>);
+    assert.equal(health.publicReadOnly, true);
+    assert.equal(health.rateLimited, true);
+
+    const initBody = JSON.stringify({
+      jsonrpc: '2.0',
+      id: 1,
+      method: 'initialize',
+      params: {
+        protocolVersion: '2025-03-26',
+        capabilities: {},
+        clientInfo: { name: 'rate-test', version: '1.0.0' },
+      },
+    });
+    const baseHeaders = {
+      'content-type': 'application/json',
+      accept: 'application/json, text/event-stream',
+    };
+
+    // Direct loopback requests should never be throttled even above rateLimitMax
+    for (let i = 0; i < 4; i++) {
+      const localRes = await fetch('http://127.0.0.1:3199/mcp', {
+        method: 'POST',
+        headers: baseHeaders,
+        body: initBody,
+      });
+      assert.equal(localRes.status, 200);
+    }
+
+    // Proxied external IP requests should be throttled after rateLimitMax (2)
+    for (let i = 0; i < 2; i++) {
+      const remoteOk = await fetch('http://127.0.0.1:3199/mcp', {
+        method: 'POST',
+        headers: { ...baseHeaders, 'cf-connecting-ip': '203.0.113.42' },
+        body: initBody,
+      });
+      assert.equal(remoteOk.status, 200);
+    }
+    const remoteLimited = await fetch('http://127.0.0.1:3199/mcp', {
+      method: 'POST',
+      headers: { ...baseHeaders, 'cf-connecting-ip': '203.0.113.42' },
+      body: initBody,
+    });
+    assert.equal(remoteLimited.status, 429);
+  } finally {
+    await closeHttp();
   }
 });

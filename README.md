@@ -4,8 +4,8 @@
   <p>
     <a href="#quick-start-docker"><strong>Docker Setup</strong></a> ·
     <a href="#quick-start-npx--nodejs"><strong>Local npx Setup</strong></a> ·
+    <a href="#public-hosted-instance-limited-capacity"><strong>Hosted Endpoint</strong></a> ·
     <a href="#mcp-tools--resources"><strong>Tools &amp; Resources</strong></a> ·
-    <a href="#direct-cli-usage"><strong>CLI Usage</strong></a> ·
     <a href="#configuration"><strong>Configuration</strong></a>
   </p>
 
@@ -30,6 +30,25 @@ A fast, lightweight [Model Context Protocol (MCP)](https://modelcontextprotocol.
 - **Token-Efficient & Self-Correcting**: Supports section-level TOCs (`get_doc_sections`), multi-page batch reads (`paths`), character/token budgets with heading-boundary slicing, automatic related-page suggestions, and fuzzy suggestions when a path or symbol misses.
 - **Always Updatable**: Conditional HTTP (`ETag` / `Last-Modified`) concurrent sync via `refresh_docs`, live `get_doc(..., refresh: true)`, or optional TTL background refresh.
 - **Namespace-Extensible**: Documentation portals are modeled as configurable `DocSource` namespaces (`rs` by default, extensible via `RS_DOCS_SOURCES` or `src/docs/sources.ts`).
+
+---
+
+## Public Hosted Instance (Limited Capacity)
+
+> **Warning — Very Limited Capacity:** A best-effort public instance is hosted at `https://runescape-docs.arhamjs.com/mcp`. It runs on personal hardware with **strict per-IP rate limiting** (`30` requests/minute) and **read-only cached docs** (`refresh_docs` disabled). Use it for quick testing or light queries only — for regular development, offline speed, and zero rate limits, please run it locally via [Docker](#quick-start-docker) or [`npx`](#quick-start-npx--nodejs).
+
+Add to any HTTP-capable MCP client (see [examples/mcp.hosted.json](examples/mcp.hosted.json)):
+
+```json
+{
+  "mcpServers": {
+    "runescape-docs": {
+      "type": "http",
+      "url": "https://runescape-docs.arhamjs.com/mcp"
+    }
+  }
+}
+```
 
 ---
 
@@ -207,10 +226,20 @@ node dist/cli.js --transport http --host 127.0.0.1 --port 3000
 | `HOST` | `127.0.0.1` | Bind host for HTTP transport (`0.0.0.0` in Docker Compose). |
 | `PORT` | `3000` | Listen port for HTTP transport. |
 | `MCP_ALLOWED_HOSTS` | `localhost` (loopback) | Comma-separated allowed `Host` headers for HTTP DNS-rebinding protection. |
+| `MCP_TRUST_PROXY` | `false` | Express `trust proxy` setting (e.g. `1`) when running behind Cloudflare/Nginx/Caddy. |
+| `MCP_RATE_LIMIT_MAX` | `0` (disabled) | Max `/mcp` requests per window per non-loopback IP (`0` disables rate limiting for local instances). |
+| `MCP_RATE_LIMIT_WINDOW_MS` | `60000` | Rate-limit window length in milliseconds. |
+| `RS_DOCS_PUBLIC_READONLY` | `false` | Set `true` on public endpoints to disable `refresh_docs` and client-triggered `refresh=true`. |
 | `RS_DOCS_CACHE_DIR` | OS cache dir | Writable directory for persisted `.json.gz` doc caches (`/data/cache` in Docker). |
 | `RS_DOCS_BASE_URL` | `https://developer.runescape.com/rs/` | Override the default `rs` portal base URL. |
 | `RS_DOCS_SOURCES` | Built-in `rs` | JSON array of `DocSource` definitions to extend or override namespaces. |
 | `RS_DOCS_AUTO_REFRESH_TTL_SECONDS` | `0` | Optional non-blocking background refresh TTL in seconds (`86400` recommended for HTTP daemons). |
+
+For the hardened public deployment override (`127.0.0.1` loopback port binding, rate limiting, and `RS_DOCS_PUBLIC_READONLY=true`), see [docker-compose.hosted.yml](docker-compose.hosted.yml):
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.hosted.yml up -d
+```
 
 See [.env.example](.env.example) for a complete template.
 

@@ -4,9 +4,17 @@ import { DocsStore, sliceWithHeadingBoundary } from './docs/store.js';
 import { DocPage } from './types.js';
 
 export const SERVER_NAME = 'runescape-developer-docs-mcp';
-export const SERVER_VERSION = '1.0.0';
+export const SERVER_VERSION = '1.0.1';
 
 const DEFAULT_MAX_CHARS = 20_000;
+
+export interface CreateMcpServerOptions {
+  /**
+   * When true, disables client-triggered upstream refreshes (`refresh_docs` tool and
+   * `refresh: true` flags) for safely hosting public read-only endpoints.
+   */
+  publicReadOnly?: boolean;
+}
 
 function formatPageHeader(page: DocPage): string {
   const lines = [
@@ -59,7 +67,13 @@ function formatMissingPageError(
   return lines.join('\n');
 }
 
-export function createMcpServer(store: DocsStore): McpServer {
+export function createMcpServer(
+  store: DocsStore,
+  options: CreateMcpServerOptions = {},
+): McpServer {
+  const publicReadOnly =
+    options.publicReadOnly ?? process.env.RS_DOCS_PUBLIC_READONLY === 'true';
+
   const server = new McpServer(
     {
       name: SERVER_NAME,
@@ -331,6 +345,7 @@ export function createMcpServer(store: DocsStore): McpServer {
       refresh,
     }) => {
       await store.init();
+      const allowRefresh = !publicReadOnly && Boolean(refresh);
       const budget =
         maxChars !== undefined
           ? maxChars
@@ -355,7 +370,7 @@ export function createMcpServer(store: DocsStore): McpServer {
       // Single-page mode
       if (!batchPaths && requestedList.length === 1) {
         const target = requestedList[0]!;
-        const lookup = await store.getPage(target, { namespace, refresh });
+        const lookup = await store.getPage(target, { namespace, refresh: allowRefresh });
         if (!lookup.page) {
           return {
             isError: true,
@@ -439,7 +454,7 @@ export function createMcpServer(store: DocsStore): McpServer {
       const perPageBudget = budget > 0 ? Math.max(1500, Math.floor(budget / requestedList.length)) : 0;
       const chunks: string[] = [];
       for (const req of requestedList) {
-        const lookup = await store.getPage(req, { namespace, refresh });
+        const lookup = await store.getPage(req, { namespace, refresh: allowRefresh });
         if (!lookup.page) {
           chunks.push(
             formatMissingPageError(
@@ -495,7 +510,10 @@ export function createMcpServer(store: DocsStore): McpServer {
     },
     async ({ path: docPath, namespace, refresh }) => {
       await store.init();
-      const lookup = await store.getPage(docPath, { namespace, refresh });
+      const lookup = await store.getPage(docPath, {
+        namespace,
+        refresh: !publicReadOnly && Boolean(refresh),
+      });
       if (!lookup.page) {
         return {
           isError: true,
@@ -597,42 +615,44 @@ export function createMcpServer(store: DocsStore): McpServer {
     },
   );
 
-  // 6. refresh_docs
-  server.registerTool(
-    'refresh_docs',
-    {
-      title: 'Refresh Cached Documentation',
-      description:
-        'Check upstream developer.runescape.com for updated documentation using conditional HTTP (ETag / Last-Modified) and refresh the in-memory index and local cache.',
-      inputSchema: {
-        namespace: z
-          .string()
-          .optional()
-          .describe('Optional specific namespace to refresh (defaults to all configured namespaces).'),
-        force: z
-          .boolean()
-          .optional()
-          .describe('Force re-fetching all pages even when ETag/Last-Modified indicates unchanged.'),
+  // 6. refresh_docs (disabled in publicReadOnly mode to protect hosted instances)
+  if (!publicReadOnly) {
+    server.registerTool(
+      'refresh_docs',
+      {
+        title: 'Refresh Cached Documentation',
+        description:
+          'Check upstream developer.runescape.com for updated documentation using conditional HTTP (ETag / Last-Modified) and refresh the in-memory index and local cache.',
+        inputSchema: {
+          namespace: z
+            .string()
+            .optional()
+            .describe('Optional specific namespace to refresh (defaults to all configured namespaces).'),
+          force: z
+            .boolean()
+            .optional()
+            .describe('Force re-fetching all pages even when ETag/Last-Modified indicates unchanged.'),
+        },
+        annotations: {
+          readOnlyHint: false,
+          destructiveHint: false,
+          idempotentHint: true,
+          openWorldHint: true,
+        },
       },
-      annotations: {
-        readOnlyHint: false,
-        destructiveHint: false,
-        idempotentHint: true,
-        openWorldHint: true,
+      async ({ namespace, force }) => {
+        const stats = await store.refresh({ namespace, force });
+        return {
+          content: [
+            {
+              type: 'text',
+              text: JSON.stringify(stats, null, 2),
+            },
+          ],
+        };
       },
-    },
-    async ({ namespace, force }) => {
-      const stats = await store.refresh({ namespace, force });
-      return {
-        content: [
-          {
-            type: 'text',
-            text: JSON.stringify(stats, null, 2),
-          },
-        ],
-      };
-    },
-  );
+    );
+  }
 
   // Resources
   server.registerResource(

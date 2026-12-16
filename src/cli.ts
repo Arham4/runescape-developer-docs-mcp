@@ -29,6 +29,10 @@ Environment Variables:
   MCP_TRANSPORT                      "stdio" (default) or "http"
   HOST / PORT                        HTTP server bind address & port
   MCP_ALLOWED_HOSTS                  Comma-separated allowed Host headers for HTTP mode
+  MCP_TRUST_PROXY                    Express trust proxy setting (e.g. "1") for reverse proxies
+  MCP_RATE_LIMIT_MAX                 Max /mcp requests per window per IP (0 disables, default 0)
+  MCP_RATE_LIMIT_WINDOW_MS           Rate-limit window in milliseconds (default 60000)
+  RS_DOCS_PUBLIC_READONLY            "true" disables client-triggered refresh_docs / refresh=true
   RS_DOCS_CACHE_DIR                  Custom writable cache directory
   RS_DOCS_BASE_URL                   Override default "rs" portal base URL
   RS_DOCS_SOURCES                    JSON array of additional/custom DocSource entries
@@ -159,6 +163,8 @@ async function main(): Promise<void> {
   const store = new DocsStore();
   await store.init();
 
+  const publicReadOnly = process.env.RS_DOCS_PUBLIC_READONLY === 'true';
+
   if (transportFlag === 'http') {
     const host = getFlagValue(args, '--host') ?? process.env.HOST ?? '127.0.0.1';
     const portStr = getFlagValue(args, '--port') ?? process.env.PORT ?? '3000';
@@ -171,8 +177,30 @@ async function main(): Promise<void> {
       ? allowedHostsRaw.split(',').map((h) => h.trim()).filter(Boolean)
       : undefined;
 
+    const rawTrustProxy = process.env.MCP_TRUST_PROXY?.trim();
+    const trustProxy =
+      rawTrustProxy === undefined || rawTrustProxy === '' || rawTrustProxy === 'false'
+        ? false
+        : rawTrustProxy === 'true'
+          ? true
+          : /^\d+$/.test(rawTrustProxy)
+            ? Number.parseInt(rawTrustProxy, 10)
+            : rawTrustProxy;
+
+    const rateLimitMax = Number.parseInt(process.env.MCP_RATE_LIMIT_MAX ?? '0', 10);
+    const rateLimitWindowMs = Number.parseInt(process.env.MCP_RATE_LIMIT_WINDOW_MS ?? '60000', 10);
+
     const { startHttpServer } = await import('./transports/http.js');
-    const closeHttp = await startHttpServer(store, { host, port, allowedHosts });
+    const closeHttp = await startHttpServer(store, {
+      host,
+      port,
+      allowedHosts,
+      trustProxy,
+      rateLimitMax: Number.isFinite(rateLimitMax) && rateLimitMax > 0 ? rateLimitMax : 0,
+      rateLimitWindowMs:
+        Number.isFinite(rateLimitWindowMs) && rateLimitWindowMs > 0 ? rateLimitWindowMs : 60_000,
+      publicReadOnly,
+    });
 
     const shutdown = async () => {
       await closeHttp();
@@ -187,7 +215,7 @@ async function main(): Promise<void> {
     throw new Error(`Unsupported transport "${transportFlag}". Expected "stdio" or "http".`);
   }
 
-  const server = createMcpServer(store);
+  const server = createMcpServer(store, { publicReadOnly });
   const transport = new StdioServerTransport();
   await server.connect(transport);
 }

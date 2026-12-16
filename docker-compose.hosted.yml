@@ -1,0 +1,14 @@
+# Override for the public limited-capacity instance at https://runescape-docs.arhamjs.com/mcp
+# Start with: docker compose -f docker-compose.yml -f docker-compose.hosted.yml up -d
+services:
+  runescape-docs-mcp:
+    image: ghcr.io/arham4/runescape-developer-docs-mcp:latest
+    mem_limit: 256m
+    cpus: 0.5
+    environment:
+      MCP_ALLOWED_HOSTS: "${MCP_ALLOWED_HOSTS:-runescape-docs.arhamjs.com,localhost,127.0.0.1}"
+      MCP_TRUST_PROXY: "${MCP_TRUST_PROXY:-1}"
+      MCP_RATE_LIMIT_MAX: "${MCP_RATE_LIMIT_MAX:-30}"
+      MCP_RATE_LIMIT_WINDOW_MS: "${MCP_RATE_LIMIT_WINDOW_MS:-60000}"
+      RS_DOCS_PUBLIC_READONLY: "true"
+      RS_DOCS_AUTO_REFRESH_TTL_SECONDS: "86400"
