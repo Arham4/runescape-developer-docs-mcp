@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="assets/banner.svg" alt="RuneScape Developer Docs MCP" width="100%" />
+  <img src="assets/banner.png" alt="RuneScape Developer Docs MCP" width="100%" />
 
   <p>
     <a href="#quick-start-docker"><strong>Docker Setup</strong></a> ·
@@ -10,10 +10,10 @@
   </p>
 
   <p>
-    <img src="https://img.shields.io/badge/MCP-stdio%20%7C%20Streamable%20HTTP-38bdf8?style=flat-square" alt="MCP Transports" />
-    <img src="https://img.shields.io/badge/Node.js-%E2%89%A520-34d399?style=flat-square" alt="Node.js 20+" />
-    <img src="https://img.shields.io/badge/Docker-Alpine%20Multi--Arch-2496ed?style=flat-square" alt="Docker Ready" />
-    <img src="https://img.shields.io/badge/License-MIT-f5d061?style=flat-square" alt="MIT License" />
+    <img src="https://img.shields.io/badge/MCP-stdio%20%7C%20Streamable%20HTTP-C89457?style=flat-square&labelColor=1B1815" alt="MCP Transports" />
+    <img src="https://img.shields.io/badge/Node.js-%E2%89%A520-F0C572?style=flat-square&labelColor=1B1815" alt="Node.js 20+" />
+    <img src="https://img.shields.io/badge/Docker-Alpine%20Multi--Arch-3C6D82?style=flat-square&labelColor=101d23" alt="Docker Ready" />
+    <img src="https://img.shields.io/badge/License-MIT-C89457?style=flat-square&labelColor=1B1815" alt="MIT License" />
   </p>
 </div>
 
