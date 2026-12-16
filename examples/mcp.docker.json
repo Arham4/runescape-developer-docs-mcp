@@ -1,0 +1,13 @@
+{
+  "mcpServers": {
+    "runescape-docs": {
+      "command": "docker",
+      "args": [
+        "run",
+        "-i",
+        "--rm",
+        "ghcr.io/arham4/runescape-developer-docs-mcp:latest"
+      ]
+    }
+  }
+}

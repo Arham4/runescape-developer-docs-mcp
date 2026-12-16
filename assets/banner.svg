@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 320" width="1200" height="320" role="img" aria-label="RuneScape Developer Docs MCP Banner">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0b1120" />
+      <stop offset="55%" stop-color="#141e33" />
+      <stop offset="100%" stop-color="#1a1f2e" />
+    </linearGradient>
+    <linearGradient id="gold" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#f5d061" />
+      <stop offset="50%" stop-color="#d4a72c" />
+      <stop offset="100%" stop-color="#f2c94c" />
+    </linearGradient>
+    <linearGradient id="accent" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#38bdf8" />
+      <stop offset="100%" stop-color="#818cf8" />
+    </linearGradient>
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#94a3b8" stroke-opacity="0.06" stroke-width="1" />
+    </pattern>
+  </defs>
+
+  <rect width="1200" height="320" rx="18" fill="url(#bg)" />
+  <rect width="1200" height="320" rx="18" fill="url(#grid)" />
+  <rect x="1.5" y="1.5" width="1197" height="317" rx="17" fill="none" stroke="#334155" stroke-width="1.5" />
+
+  <!-- Subtle glow orbs -->
+  <circle cx="1050" cy="70" r="140" fill="#d4a72c" fill-opacity="0.08" />
+  <circle cx="160" cy="270" r="130" fill="#38bdf8" fill-opacity="0.07" />
+
+  <!-- Emblem icon on left -->
+  <g transform="translate(76, 86)">
+    <rect x="0" y="0" width="148" height="148" rx="28" fill="#0f172a" stroke="url(#gold)" stroke-width="2.5" />
+    <!-- Stylized scroll / rune diamond + code brackets -->
+    <polygon points="74,24 114,74 74,124 34,74" fill="none" stroke="url(#gold)" stroke-width="3" stroke-linejoin="round" />
+    <path d="M56 62 L44 74 L56 86" fill="none" stroke="url(#accent)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" />
+    <path d="M92 62 L104 74 L92 86" fill="none" stroke="url(#accent)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" />
+    <line x1="80" y1="56" x2="68" y2="92" stroke="#f8fafc" stroke-width="3.5" stroke-linecap="round" />
+  </g>
+
+  <!-- Title & subtitle -->
+  <text x="262" y="130" fill="#f8fafc" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Helvetica, Arial, sans-serif" font-size="42" font-weight="700" letter-spacing="-0.8">
+    RuneScape Developer Docs
+  </text>
+  <text x="262" y="170" fill="url(#gold)" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Helvetica, Arial, sans-serif" font-size="22" font-weight="600" letter-spacing="0.4">
+    MODEL CONTEXT PROTOCOL SERVER
+  </text>
+  <text x="262" y="206" fill="#cbd5e1" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Helvetica, Arial, sans-serif" font-size="17">
+    Instant BM25 search, section extraction, Lua API lookup, and live ETag sync for developer.runescape.com
+  </text>
+
+  <!-- Feature pills -->
+  <g transform="translate(262, 232)" font-family="JetBrains Mono, ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="13" font-weight="600">
+    <rect x="0" y="0" width="136" height="32" rx="8" fill="#1e293b" stroke="#334155" />
+    <text x="68" y="21" text-anchor="middle" fill="#f5d061">106 Doc Pages</text>
+
+    <rect x="150" y="0" width="144" height="32" rx="8" fill="#1e293b" stroke="#334155" />
+    <text x="222" y="21" text-anchor="middle" fill="#38bdf8">Zero-Copy Index</text>
+
+    <rect x="308" y="0" width="154" height="32" rx="8" fill="#1e293b" stroke="#334155" />
+    <text x="385" y="21" text-anchor="middle" fill="#a5b4fc">stdio + HTTP</text>
+
+    <rect x="476" y="0" width="134" height="32" rx="8" fill="#1e293b" stroke="#334155" />
+    <text x="543" y="21" text-anchor="middle" fill="#34d399">Docker Ready</text>
+  </g>
+</svg>
