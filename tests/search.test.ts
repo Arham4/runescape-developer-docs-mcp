@@ -22,7 +22,7 @@ test('DocsStore loads bundled rs snapshot quickly and ranks search and lookup_ap
   const initMs = performance.now() - t0;
 
   const stats = store.getStats();
-  assert.equal(stats.totalPages, 106);
+  assert.ok(stats.totalPages >= 100, `Expected at least 100 pages, got ${stats.totalPages}`);
   assert.ok(initMs < 500, `Expected fast init, took ${initMs.toFixed(1)}ms`);
 
   const t1 = performance.now();

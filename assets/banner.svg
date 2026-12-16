@@ -51,7 +51,7 @@
   <!-- Feature pills -->
   <g transform="translate(262, 232)" font-family="JetBrains Mono, ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="13" font-weight="600">
     <rect x="0" y="0" width="136" height="32" rx="8" fill="#1e293b" stroke="#334155" />
-    <text x="68" y="21" text-anchor="middle" fill="#f5d061">106 Doc Pages</text>
+    <text x="68" y="21" text-anchor="middle" fill="#f5d061">Full Docs Index</text>
 
     <rect x="150" y="0" width="144" height="32" rx="8" fill="#1e293b" stroke="#334155" />
     <text x="222" y="21" text-anchor="middle" fill="#38bdf8">Zero-Copy Index</text>

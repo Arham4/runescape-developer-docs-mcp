@@ -17,13 +17,13 @@
   </p>
 </div>
 
-A fast, lightweight [Model Context Protocol (MCP)](https://modelcontextprotocol.io/) server for the official **RuneScape Client API developer documentation** ([developer.runescape.com/rs](https://developer.runescape.com/rs/getting-started.html)), covering all **106 documentation pages**—tutorials, core modules, events, game APIs, configs, math, UI components, cheat commands, and plugin submission guidelines.
+A fast, lightweight [Model Context Protocol (MCP)](https://modelcontextprotocol.io/) server for the official **RuneScape developer documentation** ([developer.runescape.com/rs](https://developer.runescape.com/rs/getting-started.html)), providing fast search, section navigation, and clean Markdown retrieval across the entire documentation portal.
 
 ---
 
 ## Why This Server?
 
-- **Instant Cold Start & Sub-20ms Search**: Ships a pre-indexed, gzipped Markdown snapshot (`data/rs.json.gz`, ~225 KB) with zero-copy section offsets and an in-memory BM25 + symbol index. No startup crawling required.
+- **Instant Cold Start & Fast In-Memory Search**: Ships a compact pre-indexed, gzipped Markdown snapshot (`data/rs.json.gz`) with zero-copy section offsets and an in-memory BM25 + symbol index. No startup crawling required.
 - **Zero-Install Docker Support**: Run directly in an isolated Alpine container over `stdio` (`docker run -i --rm`) or as a shared Streamable HTTP service (`docker compose up`), even offline.
 - **Cross-Platform `npx` Setup**: Pure JavaScript/TypeScript runtime dependencies (no native C++ addons) for identical setup on Windows, macOS, and Linux.
 - **High-Signal Markdown Conversion**: Converts Zensical HTML into clean Markdown—preserving Lua/JSON syntax fences with filenames, Mermaid diagrams, GFM tables (translating SVG checkmarks/crosses into `Yes`/`No`), admonitions, and resolved cross-links.
