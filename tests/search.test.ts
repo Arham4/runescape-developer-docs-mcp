@@ -49,12 +49,17 @@ test('DocsStore loads bundled rs snapshot quickly and ranks search and lookup_ap
   assert.equal(cheat.hits[0]?.path, 'cheats.html');
   assert.equal(cheat.hits[0]?.anchor, 'getcoord');
 
-  // Verify zero-copy section reads across all 106 pages
+  // Verify zero-copy section reads and clean article extraction across all 106 pages
   for (const page of store.getAllPages()) {
     assert.ok(page.markdown.length > 0, `Empty markdown for ${page.path}`);
+    assert.ok(!page.markdown.includes('<!doctype html'), `Unstripped outer HTML in ${page.path}`);
+    assert.ok(!page.markdown.includes('[Skip to content]'), `Navigation chrome leaked into ${page.path}`);
     for (const sec of page.sections) {
       assert.ok(sec.startOffset >= 0 && sec.endOffset >= sec.startOffset);
       assert.ok(sec.fullEndOffset >= sec.endOffset && sec.fullEndOffset <= page.markdown.length);
     }
   }
+
+  const uiComp = await store.getPage('ui/component.html');
+  assert.ok(uiComp.page?.sections.some((s) => s.id === 'setxsetysetpos'));
 });

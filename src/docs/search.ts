@@ -305,16 +305,20 @@ export class DocsSearchIndex {
   }
 
   private registerSectionSymbols(page: DocPage, sec: DocSection): void {
-    if (sec.level >= 2 && /^[A-Za-z_!][A-Za-z0-9_.:]*$/.test(sec.title)) {
-      this.addSymbolEntry(sec.title, page, sec, true);
-      if (page.path === 'core/events.html' && sec.level === 3 && !sec.title.includes('.')) {
-        this.addSymbolEntry(`Event.${sec.title}`, page, sec, true);
-      }
-      if (page.path === 'cheats.html' && sec.level === 3 && !sec.title.startsWith('!')) {
-        this.addSymbolEntry(`!${sec.title}`, page, sec, true);
-      }
-      if (/^[A-Za-z_][A-Za-z0-9_]*$/.test(page.title) && sec.level === 3) {
-        this.addSymbolEntry(`${page.title}.${sec.title}`, page, sec, true);
+    if (sec.level >= 2) {
+      const parts = sec.title.includes('/') ? sec.title.split('/').map((p) => p.trim()) : [sec.title];
+      for (const part of parts) {
+        if (!/^[A-Za-z_!][A-Za-z0-9_.:]*$/.test(part)) continue;
+        this.addSymbolEntry(part, page, sec, true);
+        if (page.path === 'core/events.html' && sec.level === 3 && !part.includes('.')) {
+          this.addSymbolEntry(`Event.${part}`, page, sec, true);
+        }
+        if (page.path === 'cheats.html' && sec.level === 3 && !part.startsWith('!')) {
+          this.addSymbolEntry(`!${part}`, page, sec, true);
+        }
+        if (/^[A-Za-z_][A-Za-z0-9_]*$/.test(page.title) && sec.level >= 3) {
+          this.addSymbolEntry(`${page.title}.${part}`, page, sec, true);
+        }
       }
     }
 

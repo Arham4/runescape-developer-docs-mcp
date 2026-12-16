@@ -584,13 +584,18 @@ function extractSymbolsFromPage(
   const isCheatsPage = docPath === 'cheats.html';
 
   for (const sec of sections) {
-    if (sec.level >= 2 && /^[A-Za-z_][A-Za-z0-9_.:]*$/.test(sec.title)) {
-      add(sec.title);
-      if (isEventsPage && sec.level === 3 && !sec.title.includes('.')) {
-        add(`Event.${sec.title}`);
-      }
-      if (isCheatsPage && sec.level === 3 && !sec.title.startsWith('!')) {
-        add(`!${sec.title}`);
+    if (sec.level >= 2) {
+      const parts = sec.title.includes('/') ? sec.title.split('/').map((p) => p.trim()) : [sec.title];
+      for (const part of parts) {
+        if (/^[A-Za-z_][A-Za-z0-9_.:]*$/.test(part)) {
+          add(part);
+          if (isEventsPage && sec.level === 3 && !part.includes('.')) {
+            add(`Event.${part}`);
+          }
+          if (isCheatsPage && sec.level === 3 && !part.startsWith('!')) {
+            add(`!${part}`);
+          }
+        }
       }
     }
   }
@@ -709,7 +714,27 @@ export function convertHtmlToDocPage(input: PageParseInput): DocPage {
   const docPath = normalizeDocPath(input.path, source);
   // Zensical output contains malformed `</br>` closing tags inside tables/paragraphs.
   const normalizedHtml = input.html.replace(/<\/br\s*>/gi, '<br />');
-  const root = parse(normalizedHtml, {
+
+  // Extract <head> metadata and <article> body directly before DOM parsing:
+  // 1) Avoids parsing ~55 KB of sidebar nav HTML per page (3-5x faster)
+  // 2) Prevents outer nav/checkbox tag quirks from breaking <article> matching
+  const titleMatch = normalizedHtml.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
+  const headTitle = decodeHtmlEntities(titleMatch?.[1] ?? '')
+    .replace(/\s*-\s*RuneScape Client API\s*$/i, '')
+    .trim();
+
+  const metaDescMatch =
+    normalizedHtml.match(/<meta\s+name=["']description["']\s+content=["']([^"']*)["']/i) ??
+    normalizedHtml.match(/<meta\s+content=["']([^"']*)["']\s+name=["']description["']/i);
+  const metaDescription = decodeHtmlEntities(metaDescMatch?.[1] ?? '').trim();
+
+  const articleMatch =
+    normalizedHtml.match(/<article\b[^>]*class=["'][^"']*md-content__inner[^"']*["'][^>]*>([\s\S]*?)<\/article>/i) ??
+    normalizedHtml.match(/<article\b[^>]*>([\s\S]*?)<\/article>/i) ??
+    normalizedHtml.match(/<main\b[^>]*>([\s\S]*?)<\/main>/i);
+
+  const articleHtml = articleMatch ? articleMatch[1]! : normalizedHtml;
+  const article = parse(articleHtml, {
     blockTextElements: {
       script: true,
       noscript: true,
@@ -717,22 +742,9 @@ export function convertHtmlToDocPage(input: PageParseInput): DocPage {
     },
   });
 
-  const article =
-    root.querySelector('article.md-content__inner') ??
-    root.querySelector('article') ??
-    root.querySelector('main') ??
-    root;
-
   const h1El = article.querySelector('h1');
   const h1Title = h1El ? renderHeadingText(h1El) : '';
-  const headTitle = decodeHtmlEntities(root.querySelector('title')?.text ?? '')
-    .replace(/\s*-\s*RuneScape Client API\s*$/i, '')
-    .trim();
   const title = h1Title || headTitle || docPath;
-
-  const metaDescription = decodeHtmlEntities(
-    root.querySelector('meta[name="description"]')?.getAttribute('content') ?? '',
-  ).trim();
 
   const ctx: RenderContext = {
     docPath,
