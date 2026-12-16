@@ -554,11 +554,13 @@ export function stripMarkdownToPlainText(md: string): string {
       .replace(/!\[([^\]]*)\]\([^)]+\)/g, '$1')
       .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1');
   }
-  return out
-    .replace(/^#{1,6}\s+|^>\s?/gm, '')
-    .replace(/\*{1,3}|_{1,3}|~~/g, '')
-    .replace(/\s+/g, ' ')
-    .trim();
+  if (out.includes('#') || out.includes('>')) {
+    out = out.replace(/^#{1,6}\s+|^>\s?/gm, '');
+  }
+  if (out.includes('*') || out.includes('_') || out.includes('~')) {
+    out = out.replace(/\*{1,3}|_{1,3}|~~/g, '');
+  }
+  return out.replace(/\s+/g, ' ').trim();
 }
 
 function extractSymbolsFromPage(

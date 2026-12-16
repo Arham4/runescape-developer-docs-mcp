@@ -80,16 +80,18 @@ export function tokenizeText(input: string, includeStopWords = false): string[] 
       if (partLower !== lower && partLower.length >= 2 && (includeStopWords || !STOP_WORDS.has(partLower))) {
         tokens.push(partLower);
       }
-      // Split CamelCase / PascalCase boundaries (e.g. GetRunEnergy -> get, run, energy)
-      const camelParts = part
-        .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
-        .replace(/([A-Z]+)([A-Z][a-z])/g, '$1 $2')
-        .split(' ');
-      if (camelParts.length > 1) {
-        for (const cp of camelParts) {
-          const cpLower = cp.toLowerCase();
-          if (cpLower.length >= 2 && (includeStopWords || !STOP_WORDS.has(cpLower))) {
-            tokens.push(cpLower);
+      // Only run CamelCase / PascalCase splitting when mixed case is actually present
+      if (/[A-Z]/.test(part) && /[a-z]/.test(part)) {
+        const camelParts = part
+          .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+          .replace(/([A-Z]+)([A-Z][a-z])/g, '$1 $2')
+          .split(' ');
+        if (camelParts.length > 1) {
+          for (const cp of camelParts) {
+            const cpLower = cp.toLowerCase();
+            if (cpLower.length >= 2 && (includeStopWords || !STOP_WORDS.has(cpLower))) {
+              tokens.push(cpLower);
+            }
           }
         }
       }
