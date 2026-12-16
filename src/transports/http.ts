@@ -11,6 +11,8 @@ export interface HttpTransportOptions {
   trustProxy?: boolean | number | string;
   rateLimitMax?: number;
   rateLimitWindowMs?: number;
+  rateLimitHourlyMax?: number;
+  maxConcurrent?: number;
   publicReadOnly?: boolean;
 }
 
@@ -20,6 +22,7 @@ interface RateBucket {
 }
 
 const MAX_TRACKED_IPS = 10_000;
+const HOURLY_WINDOW_MS = 3_600_000;
 
 export function extractClientIp(req: Request, trustProxy: boolean): string {
   if (trustProxy) {
@@ -39,24 +42,50 @@ export function isLoopbackIp(ip: string): boolean {
   );
 }
 
+function consumeBucket(
+  buckets: Map<string, RateBucket>,
+  ip: string,
+  maxRequests: number,
+  windowMs: number,
+  now: number,
+): { allowed: boolean; remaining: number; resetSeconds: number } {
+  let bucket = buckets.get(ip);
+  if (!bucket || bucket.resetAt <= now) {
+    if (!bucket && buckets.size >= MAX_TRACKED_IPS) {
+      const oldestKey = buckets.keys().next().value;
+      if (oldestKey) buckets.delete(oldestKey);
+    }
+    bucket = { count: 0, resetAt: now + windowMs };
+    buckets.set(ip, bucket);
+  }
+
+  bucket.count++;
+  const remaining = Math.max(0, maxRequests - bucket.count);
+  const resetSeconds = Math.max(1, Math.ceil((bucket.resetAt - now) / 1000));
+  return { allowed: bucket.count <= maxRequests, remaining, resetSeconds };
+}
+
 /**
- * Lightweight fixed-window per-IP rate limiter for public hosted HTTP deployments.
- * Disabled unless `maxRequests > 0`, and never throttles direct loopback requests.
+ * Lightweight per-IP burst + optional hourly rate limiter for public evaluation endpoints.
+ * Disabled unless `maxRequests > 0` or `hourlyMax > 0`, and never throttles direct loopback requests.
  */
 export function createIpRateLimiter(options: {
   maxRequests: number;
   windowMs: number;
+  hourlyMax?: number;
   trustProxy: boolean;
 }) {
-  const buckets = new Map<string, RateBucket>();
-  const { maxRequests, windowMs, trustProxy } = options;
+  const shortBuckets = new Map<string, RateBucket>();
+  const hourlyBuckets = new Map<string, RateBucket>();
+  const { maxRequests, windowMs, hourlyMax = 0, trustProxy } = options;
 
   const cleanup = setInterval(() => {
     const now = Date.now();
-    for (const [key, bucket] of buckets.entries()) {
-      if (bucket.resetAt <= now) {
-        buckets.delete(key);
-      }
+    for (const [key, bucket] of shortBuckets.entries()) {
+      if (bucket.resetAt <= now) shortBuckets.delete(key);
+    }
+    for (const [key, bucket] of hourlyBuckets.entries()) {
+      if (bucket.resetAt <= now) hourlyBuckets.delete(key);
     }
   }, Math.max(10_000, windowMs));
   cleanup.unref();
@@ -70,33 +99,30 @@ export function createIpRateLimiter(options: {
       }
 
       const now = Date.now();
-      let bucket = buckets.get(ip);
-
-      if (!bucket || bucket.resetAt <= now) {
-        if (!bucket && buckets.size >= MAX_TRACKED_IPS) {
-          const oldestKey = buckets.keys().next().value;
-          if (oldestKey) buckets.delete(oldestKey);
-        }
-        bucket = { count: 0, resetAt: now + windowMs };
-        buckets.set(ip, bucket);
+      let shortResult = { allowed: true, remaining: maxRequests, resetSeconds: 1 };
+      if (maxRequests > 0) {
+        shortResult = consumeBucket(shortBuckets, ip, maxRequests, windowMs, now);
+        res.setHeader('RateLimit-Limit', String(maxRequests));
+        res.setHeader('RateLimit-Remaining', String(shortResult.remaining));
+        res.setHeader('RateLimit-Reset', String(shortResult.resetSeconds));
       }
 
-      bucket.count++;
-      const remaining = Math.max(0, maxRequests - bucket.count);
-      const resetSeconds = Math.max(1, Math.ceil((bucket.resetAt - now) / 1000));
+      let hourlyResult = { allowed: true, remaining: hourlyMax, resetSeconds: 1 };
+      if (hourlyMax > 0) {
+        hourlyResult = consumeBucket(hourlyBuckets, ip, hourlyMax, HOURLY_WINDOW_MS, now);
+      }
 
-      res.setHeader('RateLimit-Limit', String(maxRequests));
-      res.setHeader('RateLimit-Remaining', String(remaining));
-      res.setHeader('RateLimit-Reset', String(resetSeconds));
-
-      if (bucket.count > maxRequests) {
-        res.setHeader('Retry-After', String(resetSeconds));
+      if (!shortResult.allowed || !hourlyResult.allowed) {
+        const retryAfter = !hourlyResult.allowed
+          ? hourlyResult.resetSeconds
+          : shortResult.resetSeconds;
+        res.setHeader('Retry-After', String(retryAfter));
         res.status(429).json({
           jsonrpc: '2.0',
           error: {
             code: -32000,
             message:
-              'Rate limit exceeded. This hosted instance has limited capacity; run locally via Docker or npx for unlimited usage.',
+              'Evaluation rate limit exceeded. This public endpoint is strictly for quick evaluation; run locally via Docker or npx for unrestricted usage.',
           },
           id: null,
         });
@@ -127,14 +153,18 @@ export async function startHttpServer(
 
   const rateLimitMax = options.rateLimitMax ?? 0;
   const rateLimitWindowMs = options.rateLimitWindowMs ?? 60_000;
-  const limiter =
-    rateLimitMax > 0
-      ? createIpRateLimiter({
-          maxRequests: rateLimitMax,
-          windowMs: rateLimitWindowMs,
-          trustProxy: trustProxyEnabled,
-        })
-      : null;
+  const rateLimitHourlyMax = options.rateLimitHourlyMax ?? 0;
+  const maxConcurrent = options.maxConcurrent ?? 0;
+  const hasRateLimiter = rateLimitMax > 0 || rateLimitHourlyMax > 0;
+
+  const limiter = hasRateLimiter
+    ? createIpRateLimiter({
+        maxRequests: rateLimitMax,
+        windowMs: rateLimitWindowMs,
+        hourlyMax: rateLimitHourlyMax,
+        trustProxy: trustProxyEnabled,
+      })
+    : null;
 
   app.get('/health', (_req: Request, res: Response) => {
     const stats = store.getStats();
@@ -143,21 +173,43 @@ export async function startHttpServer(
       server: SERVER_NAME,
       version: SERVER_VERSION,
       publicReadOnly: Boolean(options.publicReadOnly),
-      rateLimited: rateLimitMax > 0,
+      rateLimited: hasRateLimiter,
       totalPages: stats.totalPages,
       namespaces: stats.namespaces,
     });
   });
 
+  let inFlight = 0;
+
   const handleMcpPost = async (req: Request, res: Response) => {
+    if (maxConcurrent > 0 && inFlight >= maxConcurrent) {
+      res.setHeader('Retry-After', '2');
+      res.status(503).json({
+        jsonrpc: '2.0',
+        error: {
+          code: -32000,
+          message:
+            'Public evaluation instance is currently at capacity. Please retry shortly or run locally via Docker or npx.',
+        },
+        id: null,
+      });
+      return;
+    }
+
+    inFlight++;
     const server = createMcpServer(store, { publicReadOnly: options.publicReadOnly });
     const transport = new StreamableHTTPServerTransport({
       sessionIdGenerator: undefined,
     });
-    res.on('close', () => {
+    let released = false;
+    const release = () => {
+      if (released) return;
+      released = true;
+      inFlight = Math.max(0, inFlight - 1);
       void transport.close();
       void server.close();
-    });
+    };
+    res.on('close', release);
     try {
       await server.connect(transport);
       await transport.handleRequest(req, res, req.body);
@@ -172,6 +224,7 @@ export async function startHttpServer(
           id: null,
         });
       }
+      release();
     }
   };
 
@@ -197,7 +250,7 @@ export async function startHttpServer(
   });
 
   process.stderr.write(
-    `[${SERVER_NAME}] Streamable HTTP listening on http://${options.host}:${options.port}/mcp (health: /health${rateLimitMax > 0 ? `, rateLimit=${rateLimitMax}/${Math.round(rateLimitWindowMs / 1000)}s` : ''}${options.publicReadOnly ? ', publicReadOnly' : ''})\n`,
+    `[${SERVER_NAME}] Streamable HTTP listening on http://${options.host}:${options.port}/mcp (health: /health${hasRateLimiter ? `, rateLimit=${rateLimitMax}/${Math.round(rateLimitWindowMs / 1000)}s${rateLimitHourlyMax > 0 ? ` + ${rateLimitHourlyMax}/hr` : ''}` : ''}${maxConcurrent > 0 ? `, maxConcurrent=${maxConcurrent}` : ''}${options.publicReadOnly ? ', publicReadOnly' : ''})\n`,
   );
 
   return async () => {

@@ -32,6 +32,8 @@ Environment Variables:
   MCP_TRUST_PROXY                    Express trust proxy setting (e.g. "1") for reverse proxies
   MCP_RATE_LIMIT_MAX                 Max /mcp requests per window per IP (0 disables, default 0)
   MCP_RATE_LIMIT_WINDOW_MS           Rate-limit window in milliseconds (default 60000)
+  MCP_RATE_LIMIT_HOURLY_MAX          Max /mcp requests per hour per IP (0 disables, default 0)
+  MCP_MAX_CONCURRENT                 Max concurrent /mcp requests (0 disables, default 0)
   RS_DOCS_PUBLIC_READONLY            "true" disables client-triggered refresh_docs / refresh=true
   RS_DOCS_CACHE_DIR                  Custom writable cache directory
   RS_DOCS_BASE_URL                   Override default "rs" portal base URL
@@ -189,6 +191,8 @@ async function main(): Promise<void> {
 
     const rateLimitMax = Number.parseInt(process.env.MCP_RATE_LIMIT_MAX ?? '0', 10);
     const rateLimitWindowMs = Number.parseInt(process.env.MCP_RATE_LIMIT_WINDOW_MS ?? '60000', 10);
+    const rateLimitHourlyMax = Number.parseInt(process.env.MCP_RATE_LIMIT_HOURLY_MAX ?? '0', 10);
+    const maxConcurrent = Number.parseInt(process.env.MCP_MAX_CONCURRENT ?? '0', 10);
 
     const { startHttpServer } = await import('./transports/http.js');
     const closeHttp = await startHttpServer(store, {
@@ -199,6 +203,9 @@ async function main(): Promise<void> {
       rateLimitMax: Number.isFinite(rateLimitMax) && rateLimitMax > 0 ? rateLimitMax : 0,
       rateLimitWindowMs:
         Number.isFinite(rateLimitWindowMs) && rateLimitWindowMs > 0 ? rateLimitWindowMs : 60_000,
+      rateLimitHourlyMax:
+        Number.isFinite(rateLimitHourlyMax) && rateLimitHourlyMax > 0 ? rateLimitHourlyMax : 0,
+      maxConcurrent: Number.isFinite(maxConcurrent) && maxConcurrent > 0 ? maxConcurrent : 0,
       publicReadOnly,
     });
 

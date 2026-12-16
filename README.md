@@ -4,7 +4,7 @@
   <p>
     <a href="#quick-start-docker"><strong>Docker Setup</strong></a> ·
     <a href="#quick-start-npx--nodejs"><strong>Local npx Setup</strong></a> ·
-    <a href="#public-hosted-instance-limited-capacity"><strong>Hosted Endpoint</strong></a> ·
+    <a href="#public-evaluation-endpoint-strictly-limited-capacity"><strong>Hosted Endpoint</strong></a> ·
     <a href="#mcp-tools--resources"><strong>Tools &amp; Resources</strong></a> ·
     <a href="#configuration"><strong>Configuration</strong></a>
   </p>
@@ -33,9 +33,9 @@ A fast, lightweight [Model Context Protocol (MCP)](https://modelcontextprotocol.
 
 ---
 
-## Public Hosted Instance (Limited Capacity)
+## Public Evaluation Endpoint (Strictly Limited Capacity)
 
-> **Warning — Very Limited Capacity:** A best-effort public instance is hosted at `https://runescape-docs.arhamjs.com/mcp`. It runs on personal hardware with **strict per-IP rate limiting** (`30` requests/minute) and **read-only cached docs** (`refresh_docs` disabled). Use it for quick testing or light queries only — for regular development, offline speed, and zero rate limits, please run it locally via [Docker](#quick-start-docker) or [`npx`](#quick-start-npx--nodejs).
+> **Evaluation Only — Very Limited Capacity:** A tiny demo endpoint is hosted at `https://runescape-docs.arhamjs.com/mcp` solely for **quick evaluation and light testing**—not for active development, CI, or heavy usage. It runs on shared personal hardware with strict limits (**`8` requests/minute**, **`60` requests/hour** per IP, max **`4` concurrent requests**, and read-only cached docs with `refresh_docs` disabled). For regular coding sessions, offline speed, and zero rate limits, please run your own local instance via [Docker](#quick-start-docker) or [`npx`](#quick-start-npx--nodejs).
 
 Add to any HTTP-capable MCP client (see [examples/mcp.hosted.json](examples/mcp.hosted.json)):
 
@@ -229,6 +229,8 @@ node dist/cli.js --transport http --host 127.0.0.1 --port 3000
 | `MCP_TRUST_PROXY` | `false` | Express `trust proxy` setting (e.g. `1`) when running behind Cloudflare/Nginx/Caddy. |
 | `MCP_RATE_LIMIT_MAX` | `0` (disabled) | Max `/mcp` requests per window per non-loopback IP (`0` disables rate limiting for local instances). |
 | `MCP_RATE_LIMIT_WINDOW_MS` | `60000` | Rate-limit window length in milliseconds. |
+| `MCP_RATE_LIMIT_HOURLY_MAX` | `0` (disabled) | Optional hourly `/mcp` request cap per non-loopback IP. |
+| `MCP_MAX_CONCURRENT` | `0` (unlimited) | Optional global cap on concurrent in-flight `/mcp` requests. |
 | `RS_DOCS_PUBLIC_READONLY` | `false` | Set `true` on public endpoints to disable `refresh_docs` and client-triggered `refresh=true`. |
 | `RS_DOCS_CACHE_DIR` | OS cache dir | Writable directory for persisted `.json.gz` doc caches (`/data/cache` in Docker). |
 | `RS_DOCS_BASE_URL` | `https://developer.runescape.com/rs/` | Override the default `rs` portal base URL. |

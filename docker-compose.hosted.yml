@@ -1,4 +1,4 @@
-# Override for the public limited-capacity instance at https://runescape-docs.arhamjs.com/mcp
+# Override for the public evaluation-only instance at https://runescape-docs.arhamjs.com/mcp
 # Start with: docker compose -f docker-compose.yml -f docker-compose.hosted.yml up -d
 services:
   runescape-docs-mcp:
@@ -8,7 +8,9 @@ services:
     environment:
       MCP_ALLOWED_HOSTS: "${MCP_ALLOWED_HOSTS:-runescape-docs.arhamjs.com,localhost,127.0.0.1}"
       MCP_TRUST_PROXY: "${MCP_TRUST_PROXY:-1}"
-      MCP_RATE_LIMIT_MAX: "${MCP_RATE_LIMIT_MAX:-30}"
+      MCP_RATE_LIMIT_MAX: "${MCP_RATE_LIMIT_MAX:-8}"
       MCP_RATE_LIMIT_WINDOW_MS: "${MCP_RATE_LIMIT_WINDOW_MS:-60000}"
+      MCP_RATE_LIMIT_HOURLY_MAX: "${MCP_RATE_LIMIT_HOURLY_MAX:-60}"
+      MCP_MAX_CONCURRENT: "${MCP_MAX_CONCURRENT:-4}"
       RS_DOCS_PUBLIC_READONLY: "true"
       RS_DOCS_AUTO_REFRESH_TTL_SECONDS: "86400"

@@ -4,7 +4,7 @@ import { DocsStore, sliceWithHeadingBoundary } from './docs/store.js';
 import { DocPage } from './types.js';
 
 export const SERVER_NAME = 'runescape-developer-docs-mcp';
-export const SERVER_VERSION = '1.0.1';
+export const SERVER_VERSION = '1.0.2';
 
 const DEFAULT_MAX_CHARS = 20_000;
 

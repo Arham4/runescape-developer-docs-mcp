@@ -129,8 +129,10 @@ test('publicReadOnly hides refresh_docs and HTTP rate limiting spares loopback w
     host: '127.0.0.1',
     port: 3199,
     trustProxy: true,
-    rateLimitMax: 2,
+    rateLimitMax: 5,
     rateLimitWindowMs: 60_000,
+    rateLimitHourlyMax: 2,
+    maxConcurrent: 4,
     publicReadOnly: true,
   });
 
